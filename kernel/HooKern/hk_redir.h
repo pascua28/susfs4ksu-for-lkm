@@ -7,7 +7,8 @@
 #define LKMHOOK_HK_REDIR_H
 
 #include <linux/types.h>
-#include <linux/xarray.h>
+#include <linux/list.h>
+#include <linux/spinlock.h>
 
 #include "hk_inline.h"
 #include "hk_kprobe.h"
@@ -107,7 +108,8 @@ struct hk_redir {
 	bool live;			/* set while the redirect is in place */
 	bool pending;			/* armed and not taken back, counted by hk_redir_pending */
 	struct hk_kretprobe retprobe;	/* the completion signal, pinned hooks only */
-	struct xarray tasks;		/* the per task marker, task guard only */
+	struct list_head tasks;		/* the per task marker, task guard only */
+	spinlock_t tasks_lock;
 	union {
 		struct hk_inline text;
 		struct hk_kprobe kprobe;

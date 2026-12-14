@@ -1261,7 +1261,7 @@ static_assert(offsetof(struct statx, stx_mtime) == 0x70, "statx.stx_mtime");
 
 static_assert(offsetof(struct statx, stx_dev_major) == 0x88, "statx.stx_dev_major");
 static_assert(offsetof(struct statx, stx_dev_minor) == 0x8c, "statx.stx_dev_minor");
-static_assert(offsetof(struct statx, stx_mnt_id) == 0x90, "statx.stx_mnt_id");
+static_assert(offsetof(struct statx, __spare2) == 0x90, "statx.__spare2");
 static_assert(sizeof(struct statx) == 256, "statx size");
 static_assert(sizeof(((struct statx *)0)->stx_ino) == 8, "statx stx_ino is u64");
 static_assert(sizeof(((struct statx *)0)->stx_size) == 8, "statx stx_size is u64");
@@ -1694,7 +1694,7 @@ static susfs_syscall_fn_t kstat_orig_compat_getdents;
 		/* susfs_syscall_fn_t takes a const regs (the table's own type) while	\
 		 * syscall_get_arguments() asks for a non-const one it only reads - the	\
 		 * cast is what that difference costs, and nothing here writes regs. */	\
-		syscall_get_arguments(current, (struct pt_regs *)regs, a);	\
+		syscall_get_arguments(current, (struct pt_regs *)regs, 0, 6, a);	\
 		ret = orig(regs);					\
 		out = ret;						\
 		susfs_kstat_post(nrval, combat, a, ret, &out);		\
@@ -1719,7 +1719,7 @@ static __nocfi long kstat_wrap_getdents64(const struct pt_regs *regs)
 		return -ENOSYS;
 	if (susfs_dirent_prefilter(regs, &out, false))
 		return out;
-	syscall_get_arguments(current, (struct pt_regs *)regs, a);
+	syscall_get_arguments(current, (struct pt_regs *)regs, 0, 6, a);
 	ret = orig(regs);
 	out = ret;
 	susfs_kstat_post(__NR_getdents64, false, a, ret, &out);
@@ -1743,7 +1743,7 @@ static __nocfi long kstat_wrap_compat_getdents64(const struct pt_regs *regs)
 		return -ENOSYS;
 	if (susfs_dirent_prefilter(regs, &out, false))
 		return out;
-	syscall_get_arguments(current, (struct pt_regs *)regs, a);
+	syscall_get_arguments(current, (struct pt_regs *)regs, 0, 6, a);
 	ret = orig(regs);
 	out = ret;
 	susfs_kstat_post(SUS_NR_GETDENTS64_COMPAT, true, a, ret, &out);
@@ -1760,7 +1760,7 @@ static __nocfi long kstat_wrap_compat_getdents(const struct pt_regs *regs)
 		return -ENOSYS;
 	if (susfs_dirent_prefilter(regs, &out, true))
 		return out;
-	syscall_get_arguments(current, (struct pt_regs *)regs, a);
+	syscall_get_arguments(current, (struct pt_regs *)regs, 0, 6, a);
 	ret = orig(regs);
 	out = ret;
 	susfs_kstat_post(SUS_NR_GETDENTS_COMPAT, true, a, ret, &out);

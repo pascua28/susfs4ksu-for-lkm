@@ -23,10 +23,12 @@
 #include <linux/string.h>
 #include <linux/vmalloc.h>
 #include <asm/cacheflush.h>
+#include <asm/tlbflush.h>
 #include <asm/fixmap.h>
 #include <asm/memory.h>
 #include <asm/pgtable.h>
 
+#include "susfs_helpers.h"
 #include "hk.h"
 #include "hk_patch.h"
 
@@ -392,7 +394,8 @@ static int hk_walk_pa(unsigned long addr, unsigned long *out,
 	pte = pte_offset_kernel(pmd, addr);
 	if (!pte_present(*pte))
 		return -ENOENT;
-	*out = __pte_to_phys(*pte) + (addr & ~PAGE_MASK);
+	*out = (phys_addr_t)pte_pfn(*pte) << PAGE_SHIFT;
+	*out += addr & ~PAGE_MASK;
 	if (desc)
 		*desc = pte_val(*pte);
 	if (level)
@@ -962,7 +965,7 @@ static void hk_flush_va(const struct hk_write *w, struct mm_struct *mm,
 
 static void hk_flush_tlb_page(unsigned long addr)
 {
-	__flush_tlb_kernel_pgtable(addr);
+	flush_tlb_kernel_range(addr, addr + PAGE_SIZE);
 	dsb(ish);
 	isb();
 }

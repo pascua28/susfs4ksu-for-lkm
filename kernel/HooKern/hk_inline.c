@@ -11,8 +11,8 @@
 
 #include <linux/errno.h>
 #include <linux/list.h>
-#include <asm/tlbflush.h>
 #include <linux/mm.h>
+#include <asm/tlbflush.h>
 #include <linux/module.h>
 #include <linux/mutex.h>
 #include <linux/kernel.h>
@@ -26,6 +26,7 @@
 #include <linux/version.h>
 #include <linux/vmalloc.h>
 
+#include "susfs_helpers.h"
 #include "hk.h"
 #include "hk_patch.h"
 #include "hk_inline.h"

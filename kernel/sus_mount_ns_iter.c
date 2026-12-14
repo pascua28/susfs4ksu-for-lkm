@@ -21,6 +21,12 @@ struct sus_mount_ns_iter {
 	void *pos;
 };
 
+# if LINUX_VERSION_CODE <= KERNEL_VERSION(5, 7, 0)
+#define SUS_MOUNT_MNT_NOT_IN_NS(r, ns)	((r)->mnt_ns != (ns))
+#define SUS_MOUNT_NS_LOCK(ns)		do { } while (0)
+#define SUS_MOUNT_NS_UNLOCK(ns)		do { } while (0)
+# endif
+
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 0)
 static struct rw_semaphore *sus_mount_ns_sem;
 
@@ -55,7 +61,7 @@ struct sus_mount_ns_iter *sus_mount_ns_iter_begin(struct mnt_namespace *ns)
 	down_read(sus_mount_ns_sem);
 	iter->pos = rb_first(&ns->mounts);
 #else
-	spin_lock(&ns->ns_lock);
+	SUS_MOUNT_NS_LOCK(ns);
 	iter->pos = ns->list.next;
 #endif
 	return iter;
@@ -71,7 +77,7 @@ static bool sus_mount_ns_iter_usable(struct sus_mount_ns_iter *iter,
 #elif LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 0)
 	return !RB_EMPTY_NODE(&r->mnt_node);
 #else
-	return !(r->mnt.mnt_flags & MNT_CURSOR);
+	return true;
 #endif
 }
 
@@ -110,7 +116,7 @@ void sus_mount_ns_iter_end(struct sus_mount_ns_iter *iter)
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 0)
 	up_read(sus_mount_ns_sem);
 #else
-	spin_unlock(&iter->ns->ns_lock);
+	SUS_MOUNT_NS_UNLOCK(iter);
 #endif
 	rcu_read_unlock();
 	kfree(iter);

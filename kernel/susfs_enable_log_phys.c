@@ -59,6 +59,7 @@ static ssize_t log_proc_write(struct file *file, const char __user *buf,
 	return len;
 }
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 6, 0)
 static const struct proc_ops log_proc_ops = {
 	.proc_open = log_proc_open,
 	.proc_read = seq_read,
@@ -66,6 +67,15 @@ static const struct proc_ops log_proc_ops = {
 	.proc_lseek = seq_lseek,
 	.proc_release = single_release,
 };
+#else
+static const struct file_operations log_proc_ops = {
+	.owner   = THIS_MODULE,
+	.open    = log_proc_open,
+	.read    = seq_read,
+	.llseek  = seq_lseek,
+	.release = single_release,
+};
+#endif
 
 static struct proc_dir_entry *log_proc_entry;
 

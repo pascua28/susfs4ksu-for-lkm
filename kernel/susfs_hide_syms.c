@@ -74,6 +74,7 @@ static ssize_t hide_modules_proc_write(struct file *file, const char __user *buf
 	return len;
 }
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 6, 0)
 static const struct proc_ops hide_modules_proc_ops = {
 	.proc_open = hide_modules_proc_open,
 	.proc_read = seq_read,
@@ -81,6 +82,16 @@ static const struct proc_ops hide_modules_proc_ops = {
 	.proc_lseek = seq_lseek,
 	.proc_release = single_release,
 };
+#else
+static const struct file_operations hide_modules_proc_ops = {
+	.owner   = THIS_MODULE,
+	.open    = hide_modules_proc_open,
+	.read    = seq_read,
+	.write   = hide_modules_proc_write,
+	.llseek  = seq_lseek,
+	.release = single_release,
+};
+#endif
 
 static struct proc_dir_entry *hide_modules_entry;
 

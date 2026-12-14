@@ -22,6 +22,11 @@
 /* how long a remove waits for the calls inside a replacement to come back */
 #define HK_REDIR_DRAIN_MS 100
 
+struct hk_redir_task {
+	struct list_head node;
+	struct task_struct *task;
+};
+
 /*
  * the calls inside a replacement and the reference they hold belong to the module
  * this library was built into, not to one hook: the module is what must not be
@@ -123,28 +128,59 @@ static int hk_redir_pre(struct kprobe *p, struct pt_regs *regs)
 
 bool hk_redir_guard_enter(struct hk_redir *r)
 {
-	void *old;
+	struct hk_redir_task *entry;
+	struct hk_redir_task *new_entry;
+	unsigned long flags;
 
 	if (!r || !READ_ONCE(r->live))
 		return false;
-	/* the caller marker keeps no state, so there is nothing to enter */
+
 	if (r->guard != HK_REDIR_GUARD_TASK)
 		return true;
-	if (xa_load(&r->tasks, (unsigned long)current))
+
+	new_entry = kmalloc(sizeof(*new_entry), GFP_ATOMIC);
+	if (!new_entry)
 		return false;
-	/*
-	 * the node comes from atomic memory on purpose: the handler runs with the
-	 * probed core parked, and a sleeping allocation here is the bug this replaces
-	 */
-	old = xa_store(&r->tasks, (unsigned long)current, r, GFP_ATOMIC);
-	return !xa_is_err(old);
+
+	new_entry->task = current;
+
+	spin_lock_irqsave(&r->tasks_lock, flags);
+
+	list_for_each_entry(entry, &r->tasks, node) {
+		if (entry->task == current) {
+			spin_unlock_irqrestore(&r->tasks_lock, flags);
+			kfree(new_entry);
+			return false;
+		}
+	}
+
+	list_add(&new_entry->node, &r->tasks);
+
+	spin_unlock_irqrestore(&r->tasks_lock, flags);
+
+	return true;
 }
 
 void hk_redir_leave(struct hk_redir *r)
 {
+	struct hk_redir_task *entry;
+	struct hk_redir_task *tmp;
+	unsigned long flags;
+
 	if (!r || r->guard != HK_REDIR_GUARD_TASK)
 		return;
-	xa_erase(&r->tasks, (unsigned long)current);
+
+	spin_lock_irqsave(&r->tasks_lock, flags);
+
+	list_for_each_entry_safe(entry, tmp, &r->tasks, node) {
+		if (entry->task == current) {
+			list_del(&entry->node);
+			kfree(entry);
+			break;
+		}
+	}
+
+	spin_unlock_irqrestore(&r->tasks_lock, flags);
 }
 
 /*
@@ -167,6 +203,22 @@ static int hk_redir_drain(void)
 static void hk_redir_stuck(void)
 {
 	g_redir_stuck++;
+}
+
+static void hk_redir_tasks_destroy(struct hk_redir *r)
+{
+	struct hk_redir_task *entry;
+	struct hk_redir_task *tmp;
+	unsigned long flags;
+
+	spin_lock_irqsave(&r->tasks_lock, flags);
+
+	list_for_each_entry_safe(entry, tmp, &r->tasks, node) {
+		list_del(&entry->node);
+		kfree(entry);
+	}
+
+	spin_unlock_irqrestore(&r->tasks_lock, flags);
 }
 
 int hk_redir_install_at(struct hk_redir *r, unsigned long addr,
@@ -195,7 +247,8 @@ int hk_redir_install_at(struct hk_redir *r, unsigned long addr,
 	r->addr = addr;
 	r->orig = addr;
 	r->repl = repl;
-	xa_init(&r->tasks);
+	INIT_LIST_HEAD(&r->tasks);
+	spin_lock_init(&r->tasks_lock);
 
 	if (pin) {
 		/*
@@ -225,7 +278,7 @@ int hk_redir_install_at(struct hk_redir *r, unsigned long addr,
 		r->live = false;
 		if (pin)
 			hk_kretprobe_remove(&r->retprobe);
-		xa_destroy(&r->tasks);
+		hk_redir_tasks_destroy(r);
 		return ret;
 	}
 	return 0;

@@ -120,6 +120,7 @@
 #include <linux/percpu.h>
 #include <linux/rcupdate.h>
 #include <linux/spinlock.h>
+#include <linux/printk.h>
 #include <linux/slab.h>
 #include <linux/mm.h>		/* kvmalloc()/kvfree() for the keep-list staging buffers */
 #include <linux/string.h>
@@ -1083,7 +1084,7 @@ static int sus_mount_statx_ret(struct kretprobe_instance *ri, struct pt_regs *re
         return 0;
 
     atomic_inc(&n_statx_hits);
-    if (copy_from_user(&id, (void __user *)(ubuf + offsetof(struct statx, stx_mnt_id)),
+    if (copy_from_user(&id, (void __user *)(ubuf + offsetof(struct statx, __spare2)),
                        sizeof(id))) {
         atomic_inc(&n_statx_copyfail);
         return 0;
@@ -1094,7 +1095,7 @@ static int sus_mount_statx_ret(struct kretprobe_instance *ri, struct pt_regs *re
         return 0;
     }
     shown = (u64)new_id;
-    if (copy_to_user((void __user *)(ubuf + offsetof(struct statx, stx_mnt_id)),
+    if (copy_to_user((void __user *)(ubuf + offsetof(struct statx, __spare2)),
                      &shown, sizeof(shown))) {
         atomic_inc(&n_statx_copyfail);
         return 0;

@@ -39,6 +39,7 @@
 #include "btf_layout.h"
 #include "lsm_hook.h"
 #include "patch_memory.h"
+#include "susfs_helpers.h"
 #include "susfs_log.h"
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 0)
 #include <linux/static_call.h>		/* __static_call_update() - EXPORT_SYMBOL_GPL */

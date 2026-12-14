@@ -27,6 +27,7 @@
 #include <linux/seq_file.h>
 #include <linux/mutex.h>
 #include <linux/string.h>
+#include <linux/file.h>
 #include "susfs_hooks.h"
 #include "susfs_hook_engine.h"
 #include "susfs_fp_hook.h"

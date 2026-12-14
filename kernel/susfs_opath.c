@@ -107,12 +107,22 @@ static inline bool opath_has_landing_pad(const void *fn)
 static int opath_proc_show(struct seq_file *m, void *v);
 static int opath_proc_open(struct inode *inode, struct file *file);
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 6, 0)
 static const struct proc_ops opath_proc_ops = {
 	.proc_open = opath_proc_open,
 	.proc_read = seq_read,
 	.proc_lseek = seq_lseek,
 	.proc_release = single_release,
 };
+#else
+static const struct file_operations opath_proc_ops = {
+	.owner   = THIS_MODULE,
+	.open    = opath_proc_open,
+	.read    = seq_read,
+	.llseek  = seq_lseek,
+	.release = single_release,
+};
+#endif
 
 static struct proc_dir_entry *opath_proc_entry;
 

@@ -15,6 +15,8 @@
 #include <linux/string.h>
 #include <linux/uaccess.h>
 
+#include "susfs_helpers.h"
+
 #include "hk.h"
 #include "hk_ptr.h"
 #include "hk_kprobe.h"

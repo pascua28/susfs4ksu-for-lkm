@@ -37,7 +37,6 @@
 #include <linux/kernel.h>
 #include <linux/init.h>
 #include <linux/delay.h>
-#include <linux/kstrtox.h>
 #include <linux/string.h>
 #include <linux/slab.h>
 #include <linux/mm.h>
@@ -57,12 +56,14 @@
 #include <linux/cred.h>
 #include <linux/proc_fs.h>
 #include <linux/seq_file.h>
+#include <linux/file.h>
 #include <linux/moduleparam.h>
 #include <asm/fixmap.h>
 #include <asm/memory.h>
 #include <trace/events/syscalls.h>
 #include "susfs_core.h"
 #include "susfs_log.h"
+#include "susfs_helpers.h"
 #include "symbol_resolver.h"
 
 /* The variable the bootconfig spoof republishes; nothing declares it in a header. */
@@ -100,8 +101,7 @@ static const struct susfs_import susfs_imports[] = {
     IMP(task_work_add),
     IMP(__set_fixmap),
     IMP_DATA(memstart_addr),
-    IMP_DATA(arm64_use_ng_mappings),
-    IMP(copy_to_kernel_nofault),
+    IMP(probe_kernel_write),
     IMP(security_secctx_to_secid),
     IMP(stop_machine),
     IMP(tracepoint_probe_register),

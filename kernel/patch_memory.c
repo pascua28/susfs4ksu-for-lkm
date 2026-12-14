@@ -9,6 +9,7 @@
 
 #include "patch_memory.h"
 #include "susfs_log.h"
+#include "susfs_helpers.h"
 #include "symbol_resolver.h"
 #include <linux/cpumask.h>
 #include <linux/gfp.h>
@@ -37,32 +38,41 @@ unsigned long phys_from_virt(unsigned long addr, int *err)
     p4d = p4d_offset(pgd, addr);
     if (p4d_none(*p4d) || p4d_bad(*p4d))
         goto fail;
-#if defined(p4d_leaf)
-    if (p4d_leaf(*p4d))
-        return __p4d_to_phys(*p4d) + (addr & ~P4D_MASK);
-#endif
 
     pud = pud_offset(p4d, addr);
-    if (pud_none(*pud) || pud_bad(*pud))
+    if (pud_none(*pud))
         goto fail;
-#if defined(pud_leaf)
-    if (pud_leaf(*pud))
-        return __pud_to_phys(*pud) + (addr & ~PUD_MASK);
+
+#ifdef pud_sect
+    if (pud_sect(*pud))
+        return (pud_pfn(*pud) << PAGE_SHIFT) + (addr & ~PUD_MASK);
 #endif
 
+    if (pud_bad(*pud))
+        goto fail;
+
     pmd = pmd_offset(pud, addr);
-#if defined(pmd_leaf)
-    if (pmd_leaf(*pmd))
-        return __pmd_to_phys(*pmd) + (addr & ~PMD_MASK);
+    if (pmd_none(*pmd))
+        goto fail;
+
+#ifdef pmd_sect
+    if (pmd_sect(*pmd))
+        return (pmd_pfn(*pmd) << PAGE_SHIFT) + (addr & ~PMD_MASK);
 #endif
-    if (pmd_none(*pmd) || pmd_bad(*pmd))
+
+    if (pmd_bad(*pmd))
         goto fail;
 
     pte = pte_offset_kernel(pmd, addr);
     if (!pte || !pte_present(*pte))
         goto fail;
 
-    return __pte_to_phys(*pte) + (addr & ~PAGE_MASK);
+    pte = pte_offset_kernel(pmd, addr);
+    if (!pte || !pte_present(*pte))
+        goto fail;
+
+    return ((unsigned long)pte_pfn(*pte) << PAGE_SHIFT) +
+       offset_in_page(addr);
 
 fail:
     *err = -ENOENT;

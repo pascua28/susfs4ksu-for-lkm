@@ -9,6 +9,7 @@
 
 #include "btf_layout.h"
 #include "symbol_resolver.h"
+#include "susfs_helpers.h"
 
 struct btf;
 

@@ -26,6 +26,7 @@
 #include <linux/task_work.h>	/* the map_files reference is released from task_work */
 #include <linux/mutex.h>	/* map_ctl_lock: serialises probe arming */
 #include <linux/proc_fs.h>	/* proc_create() for /proc/susfs_map */
+#include <linux/printk.h>
 #include <linux/seq_file.h>
 #include "susfs_abi.h"
 #include "susfs_log.h"

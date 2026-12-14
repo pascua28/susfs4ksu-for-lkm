@@ -142,16 +142,6 @@ static unsigned int or_lookup_flags(unsigned long flags, unsigned long resolve)
 		lflags |= LOOKUP_FOLLOW;
 	if (flags & O_DIRECTORY)
 		lflags |= LOOKUP_DIRECTORY;
-	if (resolve & SUSFS_RESOLVE_NO_XDEV)
-		lflags |= LOOKUP_NO_XDEV;
-	if (resolve & SUSFS_RESOLVE_NO_MAGICLINKS)
-		lflags |= LOOKUP_NO_MAGICLINKS;
-	if (resolve & SUSFS_RESOLVE_NO_SYMLINKS)
-		lflags |= LOOKUP_NO_SYMLINKS;
-	if (resolve & SUSFS_RESOLVE_BENEATH)
-		lflags |= LOOKUP_BENEATH;
-	if (resolve & SUSFS_RESOLVE_IN_ROOT)
-		lflags |= LOOKUP_IN_ROOT;
 #ifdef LOOKUP_CACHED
 	if (resolve & SUSFS_RESOLVE_CACHED)
 		lflags |= LOOKUP_CACHED;

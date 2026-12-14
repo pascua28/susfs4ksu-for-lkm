@@ -10,6 +10,7 @@
 #include "susfs_log.h"
 #include "sus_path.h"
 #include "symbol_resolver.h"
+#include "susfs_helpers.h"
 #include "susfs_kprobe.h"
 #include "susfs_hook_engine.h"
 #include "susfs_hooks.h"

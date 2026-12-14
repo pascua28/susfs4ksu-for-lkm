@@ -136,12 +136,15 @@ static SD_RET sd_filldir(struct dir_context *ctx, const char *name, int namlen,
 __nocfi long susfs_dirent_run(struct file *f, void __user *dirp,
 			      unsigned int count, bool compat)
 {
-	struct sd_buf buf = {};
+	struct sd_buf buf = {
+		.ctx = {
+			.actor = sd_filldir,
+			.pos = 0,
+		}
+        };
 	bool pos_locked = false;
 	long error;
 
-	buf.ctx.actor = sd_filldir;
-	buf.ctx.pos = 0;
 	buf.current_dir = dirp;
 	buf.count = count;
 	buf.compat = compat;
