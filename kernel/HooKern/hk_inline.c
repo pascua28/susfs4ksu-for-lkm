@@ -654,7 +654,7 @@ static __nocfi noinline int hk_exec_clear_nx(void *mem)
 	if (!symbol || !hk_ker_addr_ok(symbol))
 		return -ENOENT;
 	stop_fn = (void *)symbol;
-	symbol = hk_resolve("copy_to_kernel_nofault");
+	symbol = hk_resolve("probe_kernel_write");
 	if (symbol && hk_ker_addr_ok(symbol))
 		WRITE_ONCE(g_exec_nofault, (hk_exec_nofault_fn)symbol);
 	/* mem stays allocated, and the PGD lives with init_mm. All descendant

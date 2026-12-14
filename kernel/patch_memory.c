@@ -79,7 +79,7 @@ fail:
     return 0;
 }
 
-/* dcache/icache flush: 5.14 replaced __flush_dcache_area/__flush_icache_range with
+/* dcache/icache flush: 5.14 replaced __flush_dcache_area/flush_icache_range with
  * dcache_clean_inval_poc/caches_clean_inval_pou.  Which spelling a kernel carries is NOT decided by
  * its version number - a vendor kernel can keep the old one (measured: a Samsung 5.x kernel has no
  * dcache_clean_inval_poc, and a module built from 5.14+ headers fails to load there with "Unknown
@@ -99,12 +99,12 @@ int ksu_patch_memory_init(void)
     ksu_dcache_old_fn = (void *)find_kernel_symbol_exact("__flush_dcache_area");
     ksu_icache_fn = (void *)find_kernel_symbol_exact("caches_clean_inval_pou");
     if (!ksu_icache_fn)
-        ksu_icache_fn = (void *)find_kernel_symbol_exact("__flush_icache_range");
+        ksu_icache_fn = (void *)find_kernel_symbol_exact("flush_icache_range");
 
     if (!ksu_dcache_new_fn && !ksu_dcache_old_fn)
-        pr_warn("patch_memory: no dcache flush symbol (dcache_clean_inval_poc / __flush_dcache_area) - patching is off\n");
+        pr_warn("patch_memory: no dcache flush symbol (dcache_clean_inval_poc / flush_dcache_area) - patching is off\n");
     if (!ksu_icache_fn)
-        pr_warn("patch_memory: no icache flush symbol (caches_clean_inval_pou / __flush_icache_range) - an icache flush request would be refused\n");
+        pr_warn("patch_memory: no icache flush symbol (caches_clean_inval_pou / flush_icache_range) - an icache flush request would be refused\n");
 
     /* Only the dcache helper decides whether patching works: every caller today asks for
      * KSU_PATCH_TEXT_FLUSH_DCACHE, and an icache flush would be refused individually below anyway.

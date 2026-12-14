@@ -193,7 +193,7 @@ void hk_patch_init(void)
 	if (!fn)
 		fn = hk_resolve("dcache_clean_inval_poc");
 	if (!fn)
-		fn = hk_resolve("__flush_icache_range");
+		fn = hk_resolve("flush_icache_range");
 	if (fn && hk_ker_addr_ok(fn))
 		g_clean_inval = (clean_inval_fn)fn;
 	else
@@ -258,7 +258,7 @@ static __nocfi noinline int call_clean_inval(unsigned long start,
 		if (!fn)
 			fn = hk_resolve("dcache_clean_inval_poc");
 		if (!fn)
-			fn = hk_resolve("__flush_icache_range");
+			fn = hk_resolve("flush_icache_range");
 		if (!fn) {
 			pr_warn("[lkmhook] no cache clean fn, the write is refused\n");
 			return -ENOENT;
