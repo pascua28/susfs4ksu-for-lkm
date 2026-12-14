@@ -364,33 +364,54 @@ __nocfi long susfs_opath_post_fd(long ret)
  * counter is what tells a device bring-up apart "the entry is not reached at all" from "the entry is
  * reached and the O_PATH test says no". */
 #define SUSFS_OPATH_WRAPPER(fn, slot, flags_reg, kind)			\
-	static __nocfi long fn(const struct pt_regs *regs)		\
+	static __nocfi long fn(unsigned long arg0,			\
+			       unsigned long arg1,			\
+			       unsigned long arg2,			\
+			       unsigned long arg3,			\
+			       unsigned long arg4,			\
+			       unsigned long arg5)			\
 	{								\
 		susfs_syscall_fn_t orig = READ_ONCE(slot);		\
 		susfs_or_entry_fn_t or_hook = READ_ONCE(susfs_or_entry_hook);	\
 		long ret;						\
+		unsigned long flags = 0;				\
 									\
 		if (!orig)						\
 			return -ENOSYS;					\
 		atomic_inc(&n_opath_seen);				\
-		/* open_redirect's name layer is asked first, and gets the same five entries: a	\
-		 * syscall entry can have only one wrapper, so it registers a hook instead of	\
-		 * installing its own.  When it redirects, the original syscall is not called at	\
-		 * all - it opens the target itself and returns the fd, and that fd goes through	\
-		 * susfs_opath_post_fd() right here, so an O_PATH answer is judged the same way	\
-		 * whichever of the two produced it (and a negative errno passes straight through	\
-		 * that function, which leaves anything that is not an fd alone). */		\
+		/* open_redirect's name layer is asked first, and gets the same five entries: a \
+		 * syscall entry can have only one wrapper, so it registers a hook instead of   \
+		 * installing its own.  When it redirects, the original syscall is not called	\
+		 * at all - it opens the target itself and returns the fd, and that fd goes through	\
+		 * susfs_opath_post_fd() right here, so an O_PATH answer is judged the same way \
+		 * whichever of the two produced it (and a negative errno passes straight through       \
+		 * that function, which leaves anything that is not an fd alone). */	    \
+		if ((flags_reg) >= 0) {					\
+			if ((flags_reg) == 0) flags = arg0;		\
+			else if ((flags_reg) == 1) flags = arg1;	\
+			else if ((flags_reg) == 2) flags = arg2;	\
+			else if ((flags_reg) == 3) flags = arg3;	\
+			else if ((flags_reg) == 4) flags = arg4;	\
+			else if ((flags_reg) == 5) flags = arg5;	\
+		}							\
 		if (or_hook) {						\
-			ret = or_hook(regs, (kind));			\
+			struct pt_regs regs = { };			\
+			regs.regs[0] = arg0;				\
+			regs.regs[1] = arg1;				\
+			regs.regs[2] = arg2;				\
+			regs.regs[3] = arg3;				\
+			regs.regs[4] = arg4;				\
+			regs.regs[5] = arg5;				\
+			ret = or_hook(&regs, (kind));			\
 			if (ret != SUSFS_OR_ENTRY_PASS) {		\
 				if ((flags_reg) >= 0 && ret >= 0 &&	\
-				    !(regs->regs[flags_reg] & O_PATH))	\
+				    !(flags & O_PATH))			\
 					return ret;			\
 				return susfs_opath_post_fd(ret);	\
 			}						\
 		}							\
-		ret = orig(regs);					\
-		if ((flags_reg) >= 0 && !(regs->regs[flags_reg] & O_PATH))	\
+		ret = orig(arg0, arg1, arg2, arg3, arg4, arg5);		\
+		if ((flags_reg) >= 0 && !(flags & O_PATH))		\
 			return ret;					\
 		return susfs_opath_post_fd(ret);			\
 	}

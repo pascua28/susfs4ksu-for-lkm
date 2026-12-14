@@ -69,16 +69,14 @@ int susfs_supercall_defer(unsigned int cmd, void __user *payload)
 	return 0;
 }
 
-static long __nocfi reboot_wrapper(const struct pt_regs *regs)
+static long __nocfi reboot_wrapper(unsigned long arg0, unsigned long arg1,
+				   unsigned long arg2, unsigned long arg3,
+				   unsigned long arg4, unsigned long arg5)
 {
-	int magic1, magic2;
-	unsigned int cmd;
-	void __user *payload;
-
-	magic1 = (int)regs->regs[0];
-	magic2 = (int)regs->regs[1];
-	cmd = (unsigned int)regs->regs[2];
-	payload = (void __user *)regs->regs[3];
+	int magic1 = (int)arg0;
+	int magic2 = (int)arg1;
+	unsigned int cmd = (unsigned int)arg2;
+	void __user *payload = (void __user *)arg3;
 
 	if (magic1 != KSU_INSTALL_MAGIC1)
 		goto orig;
@@ -99,7 +97,9 @@ static long __nocfi reboot_wrapper(const struct pt_regs *regs)
 	return 0;
 
 orig:
-	return susfs_reboot_orig ? susfs_reboot_orig(regs) : -EINVAL;
+	return susfs_reboot_orig ?
+		susfs_reboot_orig(arg0, arg1, arg2, arg3,
+				  arg4, arg5) : -EINVAL;
 }
 
 struct susfs_fp_hook susfs_supercall_reboot_fp = {

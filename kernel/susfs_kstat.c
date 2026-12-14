@@ -1682,23 +1682,28 @@ static susfs_syscall_fn_t kstat_orig_compat_statx;
 static susfs_syscall_fn_t kstat_orig_compat_getdents64;
 static susfs_syscall_fn_t kstat_orig_compat_getdents;
 
-#define SUSFS_KSTAT_WRAPPER(fn, slot, nrval, combat)			\
-	static __nocfi long fn(const struct pt_regs *regs)		\
-	{								\
-		susfs_syscall_fn_t orig = READ_ONCE(slot);		\
-		unsigned long a[6];					\
-		long ret, out;						\
-									\
-		if (!orig)						\
-			return -ENOSYS;					\
-		/* susfs_syscall_fn_t takes a const regs (the table's own type) while	\
-		 * syscall_get_arguments() asks for a non-const one it only reads - the	\
-		 * cast is what that difference costs, and nothing here writes regs. */	\
-		syscall_get_arguments(current, (struct pt_regs *)regs, 0, 6, a);	\
-		ret = orig(regs);					\
-		out = ret;						\
-		susfs_kstat_post(nrval, combat, a, ret, &out);		\
-		return out;						\
+#define SUSFS_KSTAT_WRAPPER(fn, slot, nrval, combat)		\
+	static __nocfi asmlinkage long fn(			\
+		unsigned long arg0,				\
+		unsigned long arg1,				\
+		unsigned long arg2,				\
+		unsigned long arg3,				\
+		unsigned long arg4,				\
+		unsigned long arg5)				\
+	{							\
+		susfs_syscall_fn_t orig = READ_ONCE(slot);	\
+		unsigned long a[6] = {				\
+			arg0, arg1, arg2,			\
+			arg3, arg4, arg5			\
+		};						\
+		long ret, out;					\
+		if (!orig)					\
+			return -ENOSYS;				\
+		ret = orig(arg0, arg1, arg2,			\
+			   arg3, arg4, arg5);			\
+		out = ret;					\
+		susfs_kstat_post(nrval, combat, a, ret, &out);	\
+		return out;					\
 	}
 
 SUSFS_KSTAT_WRAPPER(kstat_wrap_nfstatat, kstat_orig_nfstatat, __NR_newfstatat, false)
@@ -1709,18 +1714,24 @@ SUSFS_KSTAT_WRAPPER(kstat_wrap_statx, kstat_orig_statx, __NR_statx, false)
  * filter leaves (the d_ino = 0 placeholder, and the scrub that can be faulted).  When that
  * layer declines - unresolved symbol, prefilter=0 - this falls back to exactly what the
  * macro does, so hiding continues either way. */
-static __nocfi long kstat_wrap_getdents64(const struct pt_regs *regs)
+static __nocfi long kstat_wrap_getdents64(unsigned long arg0, unsigned long arg1,
+					  unsigned long arg2, unsigned long arg3,
+					  unsigned long arg4, unsigned long arg5)
 {
 	susfs_syscall_fn_t orig = READ_ONCE(kstat_orig_getdents64);
-	unsigned long a[6];
+	unsigned long a[6] = {
+		arg0, arg1, arg2, arg3, arg4, arg5
+	};
 	long ret, out;
 
 	if (!orig)
 		return -ENOSYS;
-	if (susfs_dirent_prefilter(regs, &out, false))
+
+	if (susfs_dirent_prefilter(arg0, (void __user *)arg1,
+				   arg2, &out, false))
 		return out;
-	syscall_get_arguments(current, (struct pt_regs *)regs, 0, 6, a);
-	ret = orig(regs);
+
+	ret = orig(arg0, arg1, arg2, arg3, arg4, arg5);
 	out = ret;
 	susfs_kstat_post(__NR_getdents64, false, a, ret, &out);
 	return out;
@@ -1733,35 +1744,47 @@ SUSFS_KSTAT_WRAPPER(kstat_wrap_compat_stat, kstat_orig_compat_stat, COMPAT_STAT_
 SUSFS_KSTAT_WRAPPER(kstat_wrap_compat_lstat, kstat_orig_compat_lstat, COMPAT_LSTAT_NR, true)
 SUSFS_KSTAT_WRAPPER(kstat_wrap_compat_fstat, kstat_orig_compat_fstat, COMPAT_FSTAT_NR, true)
 SUSFS_KSTAT_WRAPPER(kstat_wrap_compat_statx, kstat_orig_compat_statx, COMPAT_STATX_NR, true)
-static __nocfi long kstat_wrap_compat_getdents64(const struct pt_regs *regs)
+static __nocfi long kstat_wrap_compat_getdents64(unsigned long arg0, unsigned long arg1,
+						 unsigned long arg2, unsigned long arg3,
+						 unsigned long arg4, unsigned long arg5)
 {
 	susfs_syscall_fn_t orig = READ_ONCE(kstat_orig_compat_getdents64);
-	unsigned long a[6];
+	unsigned long a[6] = {
+		arg0, arg1, arg2, arg3, arg4, arg5
+	};
 	long ret, out;
 
 	if (!orig)
 		return -ENOSYS;
-	if (susfs_dirent_prefilter(regs, &out, false))
+
+	if (susfs_dirent_prefilter(arg0, (void __user *)arg1,
+				   arg2, &out, true))
 		return out;
-	syscall_get_arguments(current, (struct pt_regs *)regs, 0, 6, a);
-	ret = orig(regs);
+
+	ret = orig(arg0, arg1, arg2, arg3, arg4, arg5);
 	out = ret;
 	susfs_kstat_post(SUS_NR_GETDENTS64_COMPAT, true, a, ret, &out);
 	return out;
 }
 
-static __nocfi long kstat_wrap_compat_getdents(const struct pt_regs *regs)
+static __nocfi long kstat_wrap_compat_getdents(unsigned long arg0, unsigned long arg1,
+					       unsigned long arg2, unsigned long arg3,
+					       unsigned long arg4, unsigned long arg5)
 {
 	susfs_syscall_fn_t orig = READ_ONCE(kstat_orig_compat_getdents);
-	unsigned long a[6];
+	unsigned long a[6] = {
+		arg0, arg1, arg2, arg3, arg4, arg5
+	};
 	long ret, out;
 
 	if (!orig)
 		return -ENOSYS;
-	if (susfs_dirent_prefilter(regs, &out, true))
+
+	if (susfs_dirent_prefilter(arg0, (void __user *)arg1,
+				   arg2, &out, true))
 		return out;
-	syscall_get_arguments(current, (struct pt_regs *)regs, 0, 6, a);
-	ret = orig(regs);
+
+	ret = orig(arg0, arg1, arg2, arg3, arg4, arg5);
 	out = ret;
 	susfs_kstat_post(SUS_NR_GETDENTS_COMPAT, true, a, ret, &out);
 	return out;
@@ -1769,48 +1792,30 @@ static __nocfi long kstat_wrap_compat_getdents(const struct pt_regs *regs)
 
 static struct susfs_fp_hook kstat_hooks[] = {
 	{ .nr = __NR_newfstatat, .nr_compat = 0, .name = "kstat/newfstatat",
-	  .sym = "__arm64_sys_newfstatat",
+	  .sym = "sys_newfstatat",
 	  .wrapper = kstat_wrap_nfstatat, .orig_slot = &kstat_orig_nfstatat },
 	{ .nr = __NR_fstat, .nr_compat = 0, .name = "kstat/fstat",
-	  .sym = "__arm64_sys_fstat",
+	  .sym = "sys_fstat64",
 	  .wrapper = kstat_wrap_fstat, .orig_slot = &kstat_orig_fstat },
 	{ .nr = __NR_statx, .nr_compat = 0, .name = "kstat/statx",
-	  .sym = "__arm64_sys_statx",
+	  .sym = "sys_statx",
 	  .wrapper = kstat_wrap_statx, .orig_slot = &kstat_orig_statx },
 	{ .nr = __NR_getdents64, .nr_compat = 0, .name = "kstat/getdents64",
-	  .sym = "__arm64_sys_getdents64",
+	  .sym = "sys_getdents64",
 	  .wrapper = kstat_wrap_getdents64, .orig_slot = &kstat_orig_getdents64 },
 
 	/* The AArch32 half.  nr stays -1 for every one of them. */
-	{ .nr = -1, .nr_compat = COMPAT_STAT64_NR, .name = "kstat/compat stat64",
-	  .sym = "__arm64_compat_sys_stat64",
-	  .wrapper = kstat_wrap_compat_stat64, .orig_slot_compat = &kstat_orig_compat_stat64 },
-	{ .nr = -1, .nr_compat = COMPAT_LSTAT64_NR, .name = "kstat/compat lstat64",
-	  .sym = "__arm64_compat_sys_lstat64",
-	  .wrapper = kstat_wrap_compat_lstat64, .orig_slot_compat = &kstat_orig_compat_lstat64 },
-	{ .nr = -1, .nr_compat = COMPAT_FSTAT64_NR, .name = "kstat/compat fstat64",
-	  .sym = "__arm64_compat_sys_fstat64",
-	  .wrapper = kstat_wrap_compat_fstat64, .orig_slot_compat = &kstat_orig_compat_fstat64 },
-	{ .nr = -1, .nr_compat = COMPAT_FSTATAT64_NR, .name = "kstat/compat fstatat64",
-	  .sym = "__arm64_compat_sys_fstatat64",
-	  .wrapper = kstat_wrap_compat_fstatat64, .orig_slot_compat = &kstat_orig_compat_fstatat64 },
 	{ .nr = -1, .nr_compat = COMPAT_STAT_NR, .name = "kstat/compat stat",
-	  .sym = "__arm64_compat_sys_newstat",
+	  .sym = "compat_sys_newstat",
 	  .wrapper = kstat_wrap_compat_stat, .orig_slot_compat = &kstat_orig_compat_stat },
 	{ .nr = -1, .nr_compat = COMPAT_LSTAT_NR, .name = "kstat/compat lstat",
-	  .sym = "__arm64_compat_sys_newlstat",
+	  .sym = "compat_sys_newlstat",
 	  .wrapper = kstat_wrap_compat_lstat, .orig_slot_compat = &kstat_orig_compat_lstat },
 	{ .nr = -1, .nr_compat = COMPAT_FSTAT_NR, .name = "kstat/compat fstat",
-	  .sym = "__arm64_compat_sys_newfstat",
+	  .sym = "compat_sys_newfstat",
 	  .wrapper = kstat_wrap_compat_fstat, .orig_slot_compat = &kstat_orig_compat_fstat },
-	{ .nr = -1, .nr_compat = COMPAT_STATX_NR, .name = "kstat/compat statx",
-	  .sym = "__arm64_compat_sys_statx",
-	  .wrapper = kstat_wrap_compat_statx, .orig_slot_compat = &kstat_orig_compat_statx },
-	{ .nr = -1, .nr_compat = SUS_NR_GETDENTS64_COMPAT, .name = "kstat/compat getdents64",
-	  .sym = "__arm64_compat_sys_getdents64",
-	  .wrapper = kstat_wrap_compat_getdents64, .orig_slot_compat = &kstat_orig_compat_getdents64 },
 	{ .nr = -1, .nr_compat = SUS_NR_GETDENTS_COMPAT, .name = "kstat/compat getdents",
-	  .sym = "__arm64_compat_sys_getdents",
+	  .sym = "compat_sys_getdents",
 	  .wrapper = kstat_wrap_compat_getdents, .orig_slot_compat = &kstat_orig_compat_getdents },
 };
 

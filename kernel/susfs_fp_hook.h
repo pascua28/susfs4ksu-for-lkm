@@ -13,7 +13,16 @@ struct pt_regs;
 /* The kernel's own syscall entry type: on arm64 a table entry is a function that
  * takes the caller's registers.  Kept as our own typedef so this file does not
  * depend on <asm/syscall.h> being reachable. */
-typedef long (*susfs_syscall_fn_t)(const struct pt_regs *regs);
+typedef long (*susfs_syscall_fn_t)(
+	unsigned long arg0,
+	unsigned long arg1,
+	unsigned long arg2,
+	unsigned long arg3,
+	unsigned long arg4,
+	unsigned long arg5);
+typedef asmlinkage long (*susfs_fstat_fn_t)(
+	unsigned long fd,
+	struct stat64 __user *statbuf);
 
 struct susfs_fp_hook {
 	/* Index into sys_call_table, or -1 when this syscall has no native arm64 entry at

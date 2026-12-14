@@ -13,7 +13,9 @@
 #include "susfs_uname_phys.h"
 
 long __visible __nocfi noinline
-susfs_uname_wrap(const struct pt_regs *regs)
+susfs_uname_wrap(unsigned long arg0, unsigned long arg1,
+		 unsigned long arg2, unsigned long arg3,
+		 unsigned long arg4, unsigned long arg5)
 {
     susfs_syscall_fn_t orig = susfs_uname_orig_get();
     struct susfs_uname_values values;
@@ -22,11 +24,12 @@ susfs_uname_wrap(const struct pt_regs *regs)
 
     if (!orig)
         return -ENOSYS;
-    ret = orig(regs);
+    ret = orig(arg0, arg1, arg2, arg3, arg4, arg5);
     if (ret)
         return ret;
     /* Inline receives the syscall wrapper's argument directly. */
-    name = (void __user *)regs->regs[0];
+    name = (void __user *)arg0;
+
     if (susfs_uname_snapshot(ret, !!name, &values))
         susfs_uname_write_user(name, &values, false);
     return ret;

@@ -40,12 +40,12 @@
 #include "susfs_log.h"
 #include "symbol_resolver.h"
 
-__nocfi bool susfs_dirent_prefilter(const struct pt_regs *regs, long *out,
+__nocfi bool susfs_dirent_prefilter(unsigned long fd,
+				    void __user *dirp,
+				    unsigned long count,
+				    long *out,
 				    bool compat)
 {
-	unsigned int fd = (unsigned int)regs->regs[0];
-	void __user *dirp = (void __user *)regs->regs[1];
-	unsigned int count = (unsigned int)regs->regs[2];
 	struct file *f;
 	long error;
 
@@ -60,13 +60,13 @@ __nocfi bool susfs_dirent_prefilter(const struct pt_regs *regs, long *out,
 
 	atomic_inc(&susfs_dirent_calls);
 
-	f = susfs_dirent_fget(fd);
+	f = susfs_dirent_fget((unsigned int)fd);
 	if (!f) {
 		*out = -EBADF;
 		return true;
 	}
 
-	error = susfs_dirent_run(f, dirp, count, compat);
+	error = susfs_dirent_run(f, dirp, (unsigned int)count, compat);
 	fput(f);
 	*out = error;
 	return true;
